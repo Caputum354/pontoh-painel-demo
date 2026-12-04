@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { audit } from "@/lib/audit";
 import {
   clearPending2fa,
@@ -21,6 +22,7 @@ import {
   verifyPasswordOrDummy,
 } from "@/lib/auth";
 import { q } from "@/lib/db";
+import { DEMO, DEMO_BLOCKED } from "@/lib/demo";
 import { consumeRecoveryCode, openSecret, verifyTotp } from "@/lib/totp";
 
 export type FormState = { error?: string; ok?: string; need2fa?: boolean; restart?: boolean } | undefined;
@@ -51,6 +53,12 @@ export async function login(_: FormState, form: FormData): Promise<FormState> {
   if (user.totp_enabled) {
     await setPending2fa(user.id);
     return { need2fa: true };
+  }
+  if (DEMO) {
+    // Demonstração: cada login recomeça com os dados fictícios originais.
+    const { prepareSpare, resetDemo } = await import("@/lib/demo-db");
+    await resetDemo();
+    after(prepareSpare); // a próxima cópia original vai sendo montada depois da resposta
   }
   await recordAttempt(loginName, ip, true);
   await startSession(user.id);
@@ -100,6 +108,7 @@ export async function verify2fa(_: FormState, form: FormData): Promise<FormState
 
 /** Primeiro acesso: cria a conta Dev (acesso total). Só funciona enquanto não existe nenhum usuário. */
 export async function setupOwner(_: FormState, form: FormData): Promise<FormState> {
+  if (DEMO) return { error: DEMO_BLOCKED };
   if (await hasAnyUser()) return { error: "A conta Dev já foi criada. Faça login." };
   const { ip } = await requestMeta();
   if (await isLockedOut("setup", ip)) return { error: LOCKED };

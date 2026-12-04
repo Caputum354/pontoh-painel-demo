@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { audit } from "@/lib/audit";
 import { cleanName, hashPassword, MIN_PASSWORD, nameKey, normEmail, requireOwner, ROLE_LABEL, type Role, type User } from "@/lib/auth";
 import { pgCode, pgConstraint, q } from "@/lib/db";
+import { DEMO, DEMO_BLOCKED } from "@/lib/demo";
 import { notifySite } from "@/lib/integration";
 import { expandShopToBarbers } from "@/lib/shop";
 import { normalizePixKey, type PixKeyType } from "@/lib/caixa";
@@ -123,6 +124,7 @@ async function targetUser(userId: number) {
 }
 
 export async function createUser(_: FormState, f: FormData): Promise<FormState> {
+  if (DEMO) return { error: DEMO_BLOCKED };
   const actor = await requireOwner();
   const role: Role = str(f, "role") === "owner" ? "owner" : "barber";
   const name = cleanName(f.get("name"));
@@ -157,6 +159,7 @@ export async function createUser(_: FormState, f: FormData): Promise<FormState> 
 }
 
 export async function resetPassword(_: FormState, f: FormData): Promise<FormState> {
+  if (DEMO) return { error: DEMO_BLOCKED };
   const actor = await requireOwner();
   const target = await targetUser(Number(f.get("user")));
   const password = String(f.get("password") ?? "");
@@ -171,6 +174,7 @@ export async function resetPassword(_: FormState, f: FormData): Promise<FormStat
 }
 
 export async function removeUser(userId: number) {
+  if (DEMO) return;
   const actor = await requireOwner();
   const target = await targetUser(userId);
   if (!target || !canManageAccount(actor, target)) return;
@@ -259,6 +263,7 @@ export async function savePix(_: FormState, f: FormData): Promise<FormState> {
 
 /** Credenciais coladas pelo dono. Campo vazio mantém a atual. O token é conferido no Mercado Pago antes de salvar. */
 export async function saveMercadoPago(_: FormState, f: FormData): Promise<FormState> {
+  if (DEMO) return { error: DEMO_BLOCKED };
   const actor = await requireOwner();
   if (f.get("remove") === "1") {
     await removeMpCredentials();
@@ -330,6 +335,7 @@ async function fileOf(f: FormData, k: string): Promise<Buffer | null> {
 
 /** Credenciais do Sicredi: salva o que veio (vazio = mantém) e, com tudo preenchido, testa a conexão. */
 export async function saveSicrediCreds(_: FormState, f: FormData): Promise<FormState> {
+  if (DEMO) return { error: DEMO_BLOCKED };
   const actor = await requireOwner();
   if (f.get("remove") === "1") {
     const mp = await getMp();
@@ -445,6 +451,7 @@ export async function saveSicrediCreds(_: FormState, f: FormData): Promise<FormS
 
 /** Cadastra no Sicredi o endereço que recebe o aviso de Pix pago. */
 export async function registerSicrediWebhook(_: FormState): Promise<FormState> {
+  if (DEMO) return { error: DEMO_BLOCKED };
   const actor = await requireOwner();
   const cfg = await getSicredi();
   if (!cfg) return { error: "Envie e teste as credenciais do Sicredi primeiro." };

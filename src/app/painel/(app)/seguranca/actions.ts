@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { audit } from "@/lib/audit";
 import { endOtherSessions, hashPassword, isAdmin, MIN_PASSWORD, normEmail, requireUser, verifyPassword } from "@/lib/auth";
 import { pgCode, q } from "@/lib/db";
+import { DEMO, DEMO_BLOCKED } from "@/lib/demo";
 import { newRecoveryCodes, newTotpSecret, openSecret, sealSecret, verifyTotp } from "@/lib/totp";
 import type { FormState } from "../../actions";
 
@@ -21,6 +22,7 @@ async function totpRow(userId: number) {
 
 /** Gera um segredo novo (ainda não ativo) para escanear no celular. */
 export async function startTotp() {
+  if (DEMO) return;
   const user = await requireUser({ allowNo2fa: true });
   const row = await totpRow(user.id);
   if (row.totp_enabled) return;
@@ -30,6 +32,7 @@ export async function startTotp() {
 
 /** Confere o primeiro código e ativa. Devolve os códigos de recuperação (mostrados uma única vez). */
 export async function confirmTotp(_: CodesState, form: FormData): Promise<CodesState> {
+  if (DEMO) return { error: DEMO_BLOCKED };
   const user = await requireUser({ allowNo2fa: true });
   const row = await totpRow(user.id);
   if (row.totp_enabled) return { error: "Já está ativada." };
@@ -55,6 +58,7 @@ async function checkCurrentCode(userId: number, code: string) {
 }
 
 export async function regenerateCodes(_: CodesState, form: FormData): Promise<CodesState> {
+  if (DEMO) return { error: DEMO_BLOCKED };
   const user = await requireUser();
   if (!(await checkCurrentCode(user.id, String(form.get("code") ?? "")))) return { error: "Código incorreto." };
   const codes = newRecoveryCodes();
@@ -65,6 +69,7 @@ export async function regenerateCodes(_: CodesState, form: FormData): Promise<Co
 
 /** Só barbeiros podem desligar (para Dev e Dono é obrigatório). */
 export async function disableTotp(_: FormState, form: FormData): Promise<FormState> {
+  if (DEMO) return { error: DEMO_BLOCKED };
   const user = await requireUser();
   if (isAdmin(user)) return { error: "Para Dev e Dono a verificação é obrigatória." };
   if (!(await checkCurrentCode(user.id, String(form.get("code") ?? "")))) return { error: "Código incorreto." };
@@ -75,6 +80,7 @@ export async function disableTotp(_: FormState, form: FormData): Promise<FormSta
 }
 
 export async function changePassword(_: FormState, form: FormData): Promise<FormState> {
+  if (DEMO) return { error: DEMO_BLOCKED };
   const user = await requireUser({ allowNo2fa: true });
   const current = String(form.get("current") ?? "");
   const next = String(form.get("password") ?? "");
@@ -91,6 +97,7 @@ export async function changePassword(_: FormState, form: FormData): Promise<Form
 
 /** O e-mail também serve para entrar, então trocar pede a senha atual. */
 export async function changeEmail(_: FormState, form: FormData): Promise<FormState> {
+  if (DEMO) return { error: DEMO_BLOCKED };
   const user = await requireUser({ allowNo2fa: true });
   const email = normEmail(form.get("email"));
   if (!email) return { error: "Informe um e-mail válido." };

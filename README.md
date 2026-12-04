@@ -3,9 +3,16 @@
 Painel de gestão da **Ponto.H Barbearia**: agenda dos barbeiros, caixa, clientes, assinaturas, produtos, banner do site com IA e Pix automático. Ele também alimenta o [site de agendamento](https://pontoh-barbearia.vercel.app/), que fica em outro repositório: [pontoh-barbearia](https://github.com/Caputum354/pontoh-barbearia).
 
 🔗 **Demonstração:** [pontoh-painel-demo.vercel.app](https://pontoh-painel-demo.vercel.app)
-Todos os dados da demonstração são fictícios.
 
-🌐 **Português / English:** a demonstração tem um botão **PT / EN** no canto inferior esquerdo, que traduz o painel inteiro para inglês.
+| Perfil | Login | Senha |
+|---|---|---|
+| Dono (vê tudo) | `demo` | `pontoh-demo` |
+| Barbeiro (só a própria agenda) | `rafael` | `pontoh-demo` |
+
+Todos os dados da demonstração são **fictícios** e voltam ao original **a cada login**: pode mexer à vontade.
+A demonstração **não se conecta a nenhum banco de dados**. Ela roda um PostgreSQL inteiro em memória, dentro do próprio servidor, criado a partir dos mesmos arquivos de `db/`.
+
+🌐 **Português / English:** a demonstração tem um botão **PT / EN** no canto inferior direito, que traduz o painel inteiro para inglês.
 
 > *English summary at the end of this page.*
 
@@ -157,7 +164,7 @@ Dev e Dono precisam da verificação em duas etapas.
 - O site conversa com o painel **só de servidor para servidor**, autenticado. O navegador do cliente nunca fala com o painel.
 - O login usa senhas com hash forte, sessões no banco com cookie seguro, bloqueio por tentativas e 2FA.
 - As confirmações de pagamento recebidas de fora servem só de aviso: o painel sempre consulta a situação real no intermediador antes de dar um Pix como pago.
-- A demonstração usa um banco separado, só com dados fictícios.
+- A demonstração não tem conexão com banco de dados nenhum: usa um PostgreSQL em memória ([PGlite](https://pglite.dev/)) com dados fictícios, recriado a cada login. Nela, contas, senhas e chaves de serviços externos não podem ser alteradas, e o painel não conversa com o site.
 
 ---
 
@@ -166,7 +173,7 @@ Dev e Dono precisam da verificação em duas etapas.
 - [Next.js 16](https://nextjs.org/) (App Router, Server Components, Server Actions)
 - React 19 + TypeScript
 - Tailwind CSS 4
-- PostgreSQL serverless ([Neon](https://neon.tech/))
+- PostgreSQL serverless ([Neon](https://neon.tech/)); na demonstração, PostgreSQL em memória ([PGlite](https://pglite.dev/))
 - `sharp` (imagens WebP) e `qrcode` (QR Code Pix)
 - Hospedagem na Vercel
 
@@ -178,10 +185,15 @@ cp .env.example .env.local   # preencha com os seus valores
 npm run dev                  # http://localhost:3000
 ```
 
-1. Crie um banco PostgreSQL e rode os arquivos de `db/` em ordem: `schema.sql`, `seed.sql` e depois os numerados (`002_…` até `010_…`).
+**Jeito mais rápido (sem banco nenhum):** defina `DEMO_MODE=1` e `SESSION_SECRET` (32+ caracteres) no `.env.local`. O painel sobe com os dados fictícios em memória e os acessos da tabela acima.
+
+**Com banco de verdade:**
+
+1. Crie um banco PostgreSQL e rode os arquivos de `db/` em ordem: `schema.sql`, `seed.sql` e depois os numerados (`002_…` até `011_…`).
 2. Opcional: `db/demo-seed.mjs` enche o banco com dados fictícios para testar.
 3. Abra `/painel/login` e crie a primeira conta (Dev). Depois, em Ajustes → Acessos, crie as contas do dono e dos barbeiros.
-4. Para mostrar o botão PT / EN, defina `LANG_SWITCH=1` no ambiente.
+
+Para mostrar o botão PT / EN, defina `LANG_SWITCH=1` no ambiente.
 
 Os serviços externos (Pix automático e gerador de imagens) são opcionais. Sem eles o painel funciona normalmente, e as credenciais são configuradas pela tela de Ajustes, nunca no código.
 
@@ -197,6 +209,7 @@ src/
 │   ├── api/                 # rotas usadas pelo site e avisos de pagamento
 │   └── LangSwitch.tsx       # botão PT / EN
 └── lib/                     # banco, login, agenda, caixa, Pix, assinaturas, IA, i18n
+                             # demo.ts + demo-db.ts: modo demonstração em memória
 db/                          # esquema e migrações do PostgreSQL
 ```
 
@@ -204,7 +217,9 @@ db/                          # esquema e migrações do PostgreSQL
 
 ## English summary
 
-**Ponto.H Barbearia admin panel**: the management side of a real barbershop's booking system. [Live demo](https://pontoh-painel-demo.vercel.app) with fictional data. Use the **PT / EN** button at the bottom left to switch the interface to English.
+**Ponto.H Barbearia admin panel**: the management side of a real barbershop's booking system. [Live demo](https://pontoh-painel-demo.vercel.app): log in as owner `demo` or barber `rafael`, password `pontoh-demo`. Use the **PT / EN** button at the bottom right to switch the interface to English.
+
+The demo has **no database connection**: it runs a full in-memory PostgreSQL (PGlite) inside the server, built from the same `db/` files and filled with fictional data, and it **resets on every login**. Accounts, passwords and external service keys can't be changed there.
 
 - **Schedule**: a per-barber day grid with live updates. Tap a slot to book, mark no-shows, cancel with an automatic Pix refund, receive payment, or use the client's subscription. Availability can be edited right in the grid.
 - **Counter payments**: cash, card or Pix. Pix can be a static QR or an auto-confirmed one. Discounts, tips and barber commissions are supported.
@@ -218,4 +233,6 @@ db/                          # esquema e migrações do PostgreSQL
 - **Settings**: services, barbers, opening hours and the shop's Pix key. **Automatic Pix** can go through Mercado Pago or the Sicredi Pix API (the Brazilian Central Bank standard), with a booking-deposit rule and a payment deadline. Logins are managed here too.
 - **Security**: mandatory TOTP two-step verification with recovery codes, device sessions, lockout on failed attempts and an audit log. Third-party credentials are stored encrypted and are never in the code.
 
-**Stack:** Next.js 16, React 19, TypeScript, Tailwind CSS 4, serverless PostgreSQL (Neon) and Vercel.
+**Stack:** Next.js 16, React 19, TypeScript, Tailwind CSS 4, serverless PostgreSQL (Neon; PGlite in the demo) and Vercel.
+
+**Run it locally without a database:** set `DEMO_MODE=1` and a 32+ character `SESSION_SECRET` in `.env.local`, then `npm install && npm run dev`.

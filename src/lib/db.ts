@@ -1,9 +1,11 @@
 import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
+import { DEMO } from "./demo";
 
 // Conexão HTTP com o Postgres do Neon. Só roda no servidor.
+// Na demonstração (DEMO_MODE=1) não existe conexão nenhuma: tudo vai para o banco em memória de demo-db.ts.
 let client: NeonQueryFunction<false, false> | null = null;
 
-export const hasDb = Boolean(process.env.DATABASE_URL);
+export const hasDb = DEMO || Boolean(process.env.DATABASE_URL);
 
 function db() {
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL não configurada (veja .env.example).");
@@ -13,6 +15,10 @@ function db() {
 
 /** Consulta com parâmetros $1, $2… */
 export async function q<T = Record<string, unknown>>(text: string, params: unknown[] = []): Promise<T[]> {
+  if (DEMO) {
+    const { demoDb } = await import("./demo-db");
+    return (await (await demoDb()).query(text, params)).rows as T[];
+  }
   return (await db().query(text, params)) as T[];
 }
 

@@ -53,10 +53,13 @@ function startTranslating(): () => void {
     if (root.nodeType !== Node.ELEMENT_NODE || skipped(root as Element)) return;
     doAttrs(root as Element);
     const w = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
-      acceptNode: (n) =>
-        n.nodeType === Node.ELEMENT_NODE && (SKIP.has((n as Element).tagName) || (n as Element).hasAttribute("data-no-tr"))
-          ? NodeFilter.FILTER_REJECT
-          : NodeFilter.FILTER_ACCEPT,
+      acceptNode: (n) => {
+        if (n.nodeType !== Node.ELEMENT_NODE) return NodeFilter.FILTER_ACCEPT;
+        const el = n as Element;
+        // Caixa de texto: o que a pessoa escreveu fica como está, mas a dica (placeholder) é traduzida.
+        if (el.tagName === "TEXTAREA" && !el.hasAttribute("data-no-tr")) doAttrs(el);
+        return SKIP.has(el.tagName) || el.hasAttribute("data-no-tr") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      },
     });
     for (let n = w.nextNode(); n; n = w.nextNode()) {
       if (n.nodeType === Node.TEXT_NODE) doText(n as Text);
@@ -110,7 +113,7 @@ export default function LangSwitch() {
       }}
       aria-label={next === "en" ? "Switch to English" : "Mudar para português"}
       title={next === "en" ? "Switch to English" : "Mudar para português"}
-      className="fixed bottom-3 left-3 z-[60] inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line-2 bg-ink/90 px-3.5 text-[12px] font-bold uppercase tracking-[0.12em] text-cream shadow-lg backdrop-blur transition-colors hover:border-gold hover:text-gold-hi"
+      className="fixed bottom-3 right-3 z-[60] inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line-2 bg-ink/90 px-3.5 text-[12px] font-bold uppercase tracking-[0.12em] text-cream shadow-lg backdrop-blur transition-colors hover:border-gold hover:text-gold-hi"
     >
       <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
         <circle cx="12" cy="12" r="9" />

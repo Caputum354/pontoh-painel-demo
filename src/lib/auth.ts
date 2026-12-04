@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { q } from "./db";
+import { DEMO } from "./demo";
 
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
 
@@ -82,8 +83,24 @@ export async function requestMeta() {
 
 // ---------- sessões (guardadas no banco; o cookie só leva um código aleatório) ----------
 
+// Demonstração: o banco é em memória e cada servidor da Vercel tem o seu, então o login
+// vai num cookie assinado (usuário + validade) em vez de uma linha na tabela de sessões.
+const demoToken = (userId: number) => {
+  const data = `${userId}.${Date.now() + SESSION_DAYS * 86_400_000}.${randomBytes(8).toString("base64url")}`;
+  return `${data}.${sign(data)}`;
+};
+function readDemoToken(token: string): number | null {
+  const i = token.lastIndexOf(".");
+  const data = token.slice(0, i);
+  const a = Buffer.from(sign(data));
+  const b = Buffer.from(token.slice(i + 1));
+  if (i < 0 || a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  const [uid, exp] = data.split(".").map(Number);
+  return exp > Date.now() && Number.isInteger(uid) ? uid : null;
+}
+
 export async function startSession(userId: number) {
-  const token = randomBytes(32).toString("base64url");
+  const token = DEMO ? demoToken(userId) : randomBytes(32).toString("base64url");
   const { ip, userAgent } = await requestMeta();
   await q(
     `insert into sessions (id, user_id, expires_at, ip, user_agent)
@@ -108,7 +125,8 @@ export async function currentSessionId(): Promise<string | null> {
 export async function endSession() {
   const id = await currentSessionId();
   if (id) await q("delete from sessions where id = $1", [id]);
-  (await cookies()).delete(SESSION_COOKIE);
+  // Cookies "__Host-" só são apagados se o aviso vier com os mesmos atributos (Secure, Path=/).
+  (await cookies()).set(SESSION_COOKIE, "", { httpOnly: true, secure: PROD, sameSite: "strict", path: "/", maxAge: 0 });
 }
 
 /** Derruba os outros aparelhos do usuário (mantém o atual). */
@@ -118,6 +136,13 @@ export async function endOtherSessions(userId: number) {
 }
 
 export const getUser = cache(async (): Promise<User | null> => {
+  if (DEMO) {
+    const token = (await cookies()).get(SESSION_COOKIE)?.value;
+    const uid = token ? readDemoToken(token) : null;
+    if (!uid) return null;
+    const [u] = await q<User>("select id, login, name, role, barber_id, totp_enabled from users where id = $1", [uid]);
+    return u ?? null;
+  }
   const id = await currentSessionId();
   if (!id) return null;
   const [row] = await q<User & { stale: boolean }>(
@@ -139,7 +164,7 @@ export const getUser = cache(async (): Promise<User | null> => {
 export async function requireUser(opts: { allowNo2fa?: boolean } = {}): Promise<User> {
   const user = await getUser();
   if (!user) redirect("/painel/login");
-  if (isAdmin(user) && !user.totp_enabled && !opts.allowNo2fa) redirect("/painel/seguranca");
+  if (isAdmin(user) && !user.totp_enabled && !opts.allowNo2fa && !DEMO) redirect("/painel/seguranca");
   return user;
 }
 
@@ -189,7 +214,7 @@ export async function readPending2fa(): Promise<number | null> {
 }
 
 export async function clearPending2fa() {
-  (await cookies()).delete(PENDING_COOKIE);
+  (await cookies()).set(PENDING_COOKIE, "", { httpOnly: true, secure: PROD, sameSite: "strict", path: "/", maxAge: 0 });
 }
 
 // ---------- limite de tentativas ----------
@@ -203,7 +228,8 @@ export async function isLockedOut(login: string, ip: string | null): Promise<boo
      where not ok and at > now() - interval '15 minutes' and (login = $1 or ip is not distinct from $2)`,
     [login, ip],
   );
-  return r.by_login >= 5 || r.by_ip >= 20;
+  // Na demonstração o acesso é público: errar a senha não pode trancar o login de todo mundo.
+  return (!DEMO && r.by_login >= 5) || r.by_ip >= 20;
 }
 
 export async function recordAttempt(login: string, ip: string | null, ok: boolean) {

@@ -41,6 +41,12 @@ const nextConfig: NextConfig = {
   // Imagens do banner chegam já reduzidas pelo navegador; 4 MB é a margem (a Vercel aceita até ~4,5 MB por envio).
   experimental: { serverActions: { bodySizeLimit: "4mb" } },
   images: { formats: ["image/avif", "image/webp"] },
+  // Demonstração: Postgres em memória (PGlite) carregado direto do node_modules,
+  // com os arquivos .sql do esquema e os binários do PGlite junto do servidor.
+  serverExternalPackages: ["@electric-sql/pglite"],
+  outputFileTracingIncludes: {
+    "/**": ["./db/*.sql", "./node_modules/@electric-sql/pglite/dist/**/*"],
+  },
   async redirects() {
     return [{ source: "/", destination: "/painel", permanent: false }];
   },

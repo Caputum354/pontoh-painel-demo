@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { audit } from "@/lib/audit";
 import { requireOwner } from "@/lib/auth";
 import { q } from "@/lib/db";
+import { DEMO, DEMO_BLOCKED } from "@/lib/demo";
 import { generateImage, saveAiCreds } from "@/lib/imagegen";
 import { notifySite } from "@/lib/integration";
 import { storeImage } from "@/lib/media";
@@ -45,6 +46,7 @@ export async function saveBanner(_: FormState, f: FormData): Promise<FormState> 
 
 /** Gera a imagem do banner (Cloudflare, grátis) a partir da descrição. */
 export async function generateBannerImage(_: ImageState, f: FormData): Promise<ImageState> {
+  if (DEMO) return { error: DEMO_BLOCKED };
   const user = await requireOwner();
   const idea = String(f.get("prompt") ?? "").trim().slice(0, 600);
   if (idea.length < 5) return { error: "Descreva a imagem que você quer." };
@@ -70,6 +72,7 @@ export async function generateBannerImage(_: ImageState, f: FormData): Promise<I
 }
 
 export async function saveImageKey(_: FormState, f: FormData): Promise<FormState> {
+  if (DEMO) return { error: DEMO_BLOCKED };
   const user = await requireOwner();
   if (f.get("remove") === "1") {
     await saveAiCreds(null);
