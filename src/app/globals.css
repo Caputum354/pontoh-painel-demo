@@ -1,0 +1,150 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #0b0a08;
+  --color-ink-2: #13110c;
+  --color-ink-3: #1a1712;
+  --color-line: #2b261c;
+  --color-line-2: #4a4234;
+  --color-cream: #f3eee4;
+  --color-cream-2: #cfc7b8;
+  --color-mute: #a39c8e;
+  --color-gold: #d4a84b;
+  --color-gold-hi: #e8c878;
+
+  --font-display: var(--font-oswald), "Oswald", "Arial Narrow", sans-serif;
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
+  --font-serif: var(--font-playfair), Georgia, serif;
+}
+
+html {
+  background: var(--color-ink);
+  color: var(--color-cream);
+  /* Barras de rolagem, calendário e relógio nativos no tema escuro. */
+  color-scheme: dark;
+}
+
+body {
+  overflow-x: clip;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--color-gold);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 3px;
+}
+
+@utility text-gold-grad {
+  background: linear-gradient(180deg, #f7e7b0 0%, #d9ae52 48%, #9a6f22 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  /* Estende a área pintada para baixo: o "ç" e o "," ficam fora da caixa com line-height 0.95. */
+  padding-bottom: 0.2em;
+  margin-bottom: -0.2em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+@utility bg-gold-grad {
+  background: linear-gradient(180deg, #f7e7b0 0%, #d9ae52 60%, #b88a35 100%);
+}
+
+/* Máscara de cada palavra do SplitText: folga para acentos e descendentes. */
+.sw-mask {
+  padding: 0.08em 0.03em 0.22em;
+  margin: -0.08em -0.03em -0.22em;
+}
+
+@utility stripe {
+  background: repeating-linear-gradient(-45deg, #c9a04a 0 10px, #0b0a08 10px 20px);
+}
+
+@utility eyebrow {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--color-gold);
+}
+
+@utility headline {
+  font-family: var(--font-display);
+  font-weight: 700;
+  text-transform: uppercase;
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+}
+
+/* Grão de filme bem leve por cima de tudo. */
+.grain::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+/* Esconde o que o GSAP vai revelar, só com JS ativo e quando o usuário aceita movimento. */
+@media (prefers-reduced-motion: no-preference) {
+  html.js [data-reveal],
+  html.js [data-stagger] > *,
+  html.js [data-split],
+  html.js [data-hero-fade] {
+    visibility: hidden;
+  }
+}
+
+/* Borda dourada girando no card do Clube. */
+@property --angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+.gold-ring {
+  position: relative;
+  isolation: isolate;
+}
+.gold-ring::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  background: conic-gradient(from var(--angle), #4a4234 0deg, #f7e7b0 60deg, #9a6f22 120deg, #4a4234 180deg, #4a4234 360deg);
+  animation: spin-angle 6s linear infinite;
+}
+.gold-ring::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--color-ink);
+}
+@keyframes spin-angle {
+  to {
+    --angle: 360deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gold-ring::before {
+    animation: none;
+  }
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

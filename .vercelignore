@@ -1,0 +1,9 @@
+# Nunca enviar para a Vercel
+.env*
+!.env.example
+.next
+.next-claude*
+node_modules
+.claude
+*.tsbuildinfo
+DEMO-ACESSOS.md

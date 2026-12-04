@@ -1,0 +1,21 @@
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+.env*
+!.env.example
+.next-claude*/
+
+.vercel
+.env*
+DEMO-ACESSOS.md
+
+# Fora do repositório público
+.claude/
+DEMO-ACESSOS.md
+MERCADOPAGO-PASSO-A-PASSO.md
+SICREDI-PASSO-A-PASSO.md
+db/import-*.mjs
+AGENTS.md
+!.env.example
