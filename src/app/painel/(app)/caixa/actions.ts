@@ -147,6 +147,46 @@ export async function undoPayment(paymentId: number) {
   refresh();
 }
 
+// ---------- aba Cobrar (cobrança no balcão sem horário na agenda) ----------
+
+/** QR Code Pix com o valor, na chave Pix da barbearia (cadastrada em Ajustes). */
+export async function chargePix(cents: number): Promise<{ payload?: string; svg?: string; receiver?: string; error?: string }> {
+  await requireOwner();
+  if (!Number.isInteger(cents) || cents <= 0 || cents >= 100_000_00) return { error: "Informe o valor." };
+  const cfg = await getPixConfig();
+  if (!cfg) return { error: "Cadastre a chave Pix da barbearia em Ajustes → Chave Pix." };
+  const payload = pixPayload(cfg, cents, `PHC${Date.now().toString(36)}`);
+  const svg = await QRCode.toString(payload, { type: "svg", margin: 1, color: { dark: "#0b0a08", light: "#ffffff" } });
+  return { payload, svg, receiver: cfg.name };
+}
+
+const CHARGE_KINDS = { servico: "atendimento", produto: "produto", outro: "outro_entrada" } as const satisfies Record<string, Category>;
+
+/** Registra no caixa o que foi cobrado na aba Cobrar (Pix, dinheiro ou cartão). */
+export async function registerCharge(_: FormState, f: FormData): Promise<FormState> {
+  const user = await requireOwner();
+  const kind = String(f.get("kind")) as keyof typeof CHARGE_KINDS;
+  const category = CHARGE_KINDS[kind];
+  if (!category) return { error: "Escolha o que está sendo cobrado." };
+  const method = String(f.get("method")) as Method;
+  if (!(METHODS as readonly string[]).includes(method)) return { error: "Escolha a forma de pagamento." };
+  const amount = parseMoney(f.get("amount"));
+  if (!amount) return { error: "Informe o valor." };
+  const barberId = Number(f.get("barber")) || null;
+  if (kind === "servico" && !barberId) return { error: "Escolha o barbeiro que fez o serviço (entra na comissão dele)." };
+  const received = method === "dinheiro" ? parseMoney(f.get("received")) : null;
+  if (received !== null && received > 0 && received < amount) return { error: "O valor recebido em dinheiro é menor que o valor cobrado." };
+  const description = String(f.get("description") ?? "").trim().slice(0, 120) || null;
+  await q(
+    `insert into payments (day, kind, category, method, amount_cents, barber_id, user_id, description) values ($1, 'entrada', $2, $3, $4, $5, $6, $7)`,
+    [todayLocal(), category, method, amount, barberId, user.id, description],
+  );
+  await audit(user, "Cobrou no caixa", `${CATEGORY_LABEL[category]} · ${fmtMoney(amount)} ${METHOD_LABEL[method]}${description ? ` · ${description}` : ""}`);
+  refresh();
+  const change = received && received > amount ? ` Troco: ${fmtMoney(received - amount)}.` : "";
+  return { ok: `${fmtMoney(amount)} no ${METHOD_LABEL[method]} registrado no caixa.${change}` };
+}
+
 const MANUAL: Category[] = ["produto", "outro_entrada", "despesa", "retirada", "reforco"];
 
 /** Entradas e saídas que não são atendimento: venda de produto, despesas, retirada e reforço de troco. */

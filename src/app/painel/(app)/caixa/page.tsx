@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { requireOwner } from "@/lib/auth";
-import { CATEGORY_LABEL, METHOD_LABEL, type Category, type Method } from "@/lib/caixa";
+import { CATEGORY_LABEL, getPixConfig, METHOD_LABEL, type Category, type Method } from "@/lib/caixa";
 import { listBarbers } from "@/lib/data";
 import { q } from "@/lib/db";
 import { addDays, dayParts, fmtMoney, TZ, todayLocal } from "@/lib/time";
 import { card, pageTitle } from "../../ui";
 import { CloseCashForm, MovementForm, OpenCashForm, ReopenButton, UndoButton } from "./CaixaForms";
+import CobrarPanel from "./CobrarPanel";
 
 const PERIODS = { hoje: "Hoje", "7d": "Últimos 7 dias", mes: "Este mês", "mes-passado": "Mês passado" } as const;
 type Period = keyof typeof PERIODS;
@@ -34,11 +35,55 @@ type Mov = {
 };
 
 const h2 = "font-display text-xl font-semibold uppercase tracking-[0.03em]";
+
+const TABS = [
+  ["geral", "Visão geral", "/painel/caixa"],
+  ["cobrar", "Cobrar", "/painel/caixa?aba=cobrar"],
+] as const;
+
+function Tabs({ active }: { active: (typeof TABS)[number][0] }) {
+  return (
+    <nav aria-label="Abas do caixa" className="mt-4 flex gap-1 border-b border-line">
+      {TABS.map(([k, l, href]) => (
+        <Link
+          key={k}
+          href={href}
+          aria-current={k === active ? "page" : undefined}
+          className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold uppercase tracking-[0.08em] ${
+            k === active ? "border-gold text-gold-hi" : "border-transparent text-cream-2 hover:text-cream"
+          }`}
+        >
+          {l}
+        </Link>
+      ))}
+    </nav>
+  );
+}
 const shortDay = (d: string) => d.split("-").reverse().slice(0, 2).join("/");
 
-export default async function CaixaPage({ searchParams }: { searchParams: Promise<{ periodo?: string }> }) {
+export default async function CaixaPage({ searchParams }: { searchParams: Promise<{ periodo?: string; aba?: string }> }) {
   await requireOwner();
   const sp = await searchParams;
+
+  if (sp.aba === "cobrar") {
+    const [barbers, pix] = await Promise.all([listBarbers({ activeOnly: true }), getPixConfig()]);
+    return (
+      <div className="flex max-w-3xl flex-col gap-6">
+        <div>
+          <h1 className={pageTitle}>Caixa</h1>
+          <Tabs active="cobrar" />
+        </div>
+        <section className={`${card} p-5 md:p-6`}>
+          <h2 className={`${h2} mb-1`}>Cobrar</h2>
+          <p className="mb-5 text-sm text-mute">
+            Para cobrar no balcão o que não está na agenda. Horários marcados continuam sendo recebidos na Agenda (toque no horário → Receber).
+          </p>
+          <CobrarPanel barbers={barbers.map((b) => ({ id: b.id, name: b.name }))} pixReady={Boolean(pix)} />
+        </section>
+      </div>
+    );
+  }
+
   const period: Period = sp.periodo && sp.periodo in PERIODS ? (sp.periodo as Period) : "hoje";
   const today = todayLocal();
   const [from, to] = range(period, today);
@@ -118,6 +163,7 @@ export default async function CaixaPage({ searchParams }: { searchParams: Promis
     <div className="flex max-w-5xl flex-col gap-6">
       <div>
         <h1 className={pageTitle}>Caixa</h1>
+        <Tabs active="geral" />
         <nav aria-label="Período" className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4">
           {(Object.keys(PERIODS) as Period[]).map((p) => (
             <Link
